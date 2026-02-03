@@ -133,157 +133,189 @@ class _DngDecoderState extends State<DngDecoder> {
       Pointer<libraw_data_t> ptr = flutterLibRawBindings.libraw_init(0);
       print('LibRaw initialized: $ptr');
 
-      // 打开RAW文件
-      final pathPtr = _selectedDngFile!.absolute.path.toNativeUtf8();
-      print('Opening RAW file: ${_selectedDngFile!.absolute.path}');
-      
-      int result = flutterLibRawBindings.libraw_open_file(ptr, pathPtr.cast());
-      calloc.free(pathPtr);
-
-      if (result != 0) {
-        print('Failed to open RAW file, error code: $result');
-        final errorMsgPtr = flutterLibRawBindings.libraw_strerror(result);
-        if (errorMsgPtr != nullptr) {
-          final errorMsg = errorMsgPtr.cast<Utf8>().toDartString();
-          print('LibRaw error: $errorMsg');
-        }
-        flutterLibRawBindings.libraw_close(ptr);
-        setState(() {
-          _isProcessing = false;
-          _processingStatus = '打开RAW文件失败: $result';
-        });
-        return;
-      }
-
-      setState(() {
-        _processingStatus = '正在读取相机信息...';
-      });
-
-      // 获取相机信息
-      final make = arrayToString64(ptr.ref.idata.make);
-      final model = arrayToString64(ptr.ref.idata.model);
-      final width = ptr.ref.sizes.width;
-      final height = ptr.ref.sizes.height;
-      
-      print('Camera: $make $model');
-      print('Image size: ${width}x${height}');
-      
-      setState(() {
-        _cameraInfo = '$make $model (${width}x${height})';
-        _processingStatus = '正在解压RAW数据...';
-      });
-
-      // 解压RAW数据
-      int unpackResult = flutterLibRawBindings.libraw_unpack(ptr);
-      print('libraw_unpack result: $unpackResult');
-      
-      if (unpackResult != 0) {
-        print('Failed to unpack RAW data');
-        flutterLibRawBindings.libraw_close(ptr);
-        setState(() {
-          _isProcessing = false;
-          _processingStatus = '解压RAW数据失败';
-        });
-        return;
-      }
-
-      setState(() {
-        _processingStatus = '正在处理图像...';
-      });
-
-      // 处理图像
-      int processResult = flutterLibRawBindings.libraw_dcraw_process(ptr);
-      print('libraw_dcraw_process result: $processResult');
-      
-      if (processResult != 0) {
-        print('Failed to process image');
-        flutterLibRawBindings.libraw_close(ptr);
-        setState(() {
-          _isProcessing = false;
-          _processingStatus = '处理图像失败';
-        });
-        return;
-      }
-
-      setState(() {
-        _processingStatus = '正在保存图像...';
-      });
-
-      // 保存为PPM文件
-      Directory tempDir = await getTemporaryDirectory();
-      File ppmFile = File('${tempDir.path}/decoded_${DateTime.now().millisecondsSinceEpoch}.ppm');
-      
-      final ppmPathPtr = ppmFile.absolute.path.toNativeUtf8();
-      int writeResult = flutterLibRawBindings.libraw_dcraw_ppm_tiff_writer(ptr, ppmPathPtr.cast());
-      calloc.free(ppmPathPtr);
-      
-      if (writeResult != 0) {
-        print('Failed to write PPM file, error: $writeResult');
-        flutterLibRawBindings.libraw_close(ptr);
-        setState(() {
-          _isProcessing = false;
-          _processingStatus = '保存图像失败';
-        });
-        return;
-      }
-
-      // 清理
-      flutterLibRawBindings.libraw_close(ptr);
-
-      print('DNG decoded successfully, saved to: ${ppmFile.path}');
-      
-      // 验证文件是否创建成功
-      bool fileCreated = await ppmFile.exists();
-      if (!fileCreated) {
-        print('ERROR: PPM file was not created!');
-        setState(() {
-          _isProcessing = false;
-          _processingStatus = '文件创建失败';
-        });
-        return;
-      }
-
-      final fileSize = (await ppmFile.stat()).size;
-      print('PPM file size: $fileSize bytes');
-      
-      if (fileSize < 100) {
-        print('WARNING: PPM file is too small ($fileSize bytes)');
-        setState(() {
-          _isProcessing = false;
-          _processingStatus = 'PPM文件太小';
-        });
-        return;
-      }
-
-      setState(() {
-        _processingStatus = '正在转换图像格式...';
-      });
-
-      // 将PPM转换为JPEG格式
       try {
-        final jpegFile = await _convertPpmToJpeg(ppmFile, width, height);
+        // 打开RAW文件
+        final pathPtr = _selectedDngFile!.absolute.path.toNativeUtf8();
+        print('Opening RAW file: ${_selectedDngFile!.absolute.path}');
         
-        // 删除临时的PPM文件
-        try {
-          await ppmFile.delete();
-        } catch (e) {
-          print('Warning: Failed to delete PPM file: $e');
+        int result = flutterLibRawBindings.libraw_open_file(ptr, pathPtr.cast());
+        calloc.free(pathPtr);
+
+        if (result != 0) {
+          print('Failed to open RAW file, error code: $result');
+          final errorMsgPtr = flutterLibRawBindings.libraw_strerror(result);
+          if (errorMsgPtr != nullptr) {
+            final errorMsg = errorMsgPtr.cast<Utf8>().toDartString();
+            print('LibRaw error: $errorMsg');
+          }
+          setState(() {
+            _isProcessing = false;
+            _processingStatus = '打开RAW文件失败: $result';
+          });
+          return;
         }
 
         setState(() {
-          _decodedImage = jpegFile;
-          _isProcessing = false;
-          _processingStatus = '解码完成！';
+          _processingStatus = '正在读取相机信息...';
         });
+
+        // 获取相机信息
+        final make = arrayToString64(ptr.ref.idata.make);
+        final model = arrayToString64(ptr.ref.idata.model);
+        final width = ptr.ref.sizes.width;
+        final height = ptr.ref.sizes.height;
         
-      } catch (e) {
-        print('Error converting PPM to JPEG: $e');
-        // 如果转换失败，尝试使用原始的PPM文件
+        print('Camera: $make $model');
+        print('Image size: ${width}x${height}');
+        
         setState(() {
-          _decodedImage = ppmFile;
-          _isProcessing = false;
-          _processingStatus = '解码完成（使用PPM格式）';
+          _cameraInfo = '$make $model (${width}x${height})';
+          _processingStatus = '正在解压RAW数据...';
         });
+
+        // 解压RAW数据
+        int unpackResult = flutterLibRawBindings.libraw_unpack(ptr);
+        print('libraw_unpack result: $unpackResult');
+        
+        if (unpackResult != 0) {
+          print('Failed to unpack RAW data');
+          setState(() {
+            _isProcessing = false;
+            _processingStatus = '解压RAW数据失败';
+          });
+          return;
+        }
+
+        setState(() {
+          _processingStatus = '正在处理图像...';
+        });
+
+        // 处理图像
+        int processResult = flutterLibRawBindings.libraw_dcraw_process(ptr);
+        print('libraw_dcraw_process result: $processResult');
+        
+        if (processResult != 0) {
+          print('Failed to process image');
+          setState(() {
+            _isProcessing = false;
+            _processingStatus = '处理图像失败';
+          });
+          return;
+        }
+
+        setState(() {
+          _processingStatus = '正在获取图像数据...';
+        });
+
+        // 直接从内存获取图像数据
+        final errorCodePtr = calloc<Int>();
+        final processedImagePtr = flutterLibRawBindings.libraw_dcraw_make_mem_image(ptr, errorCodePtr);
+        final errorCode = errorCodePtr.value;
+        calloc.free(errorCodePtr);
+
+        if (processedImagePtr == nullptr || errorCode != 0) {
+          print('Failed to get memory image, error code: $errorCode');
+          setState(() {
+            _isProcessing = false;
+            _processingStatus = '获取图像数据失败: $errorCode';
+          });
+          return;
+        }
+
+        try {
+          setState(() {
+            _processingStatus = '正在转换图像格式...';
+          });
+
+          // 获取图像信息
+          final processedImage = processedImagePtr.ref;
+          final imageWidth = processedImage.width;
+          final imageHeight = processedImage.height;
+          final imageColors = processedImage.colors;
+          final dataSize = processedImage.data_size;
+          
+          print('Processed image info:');
+          print('  Width: $imageWidth');
+          print('  Height: $imageHeight');
+          print('  Colors: $imageColors');
+          print('  Data size: $dataSize');
+          print('  Type: ${processedImage.type}');
+          print('  Bits: ${processedImage.bits}');
+
+          // 获取图像数据 - 使用unsafe pointer操作
+          final dataPtr = processedImagePtr.cast<Uint8>().elementAt(
+            // 计算data字段的偏移量：type(4) + height(2) + width(2) + colors(2) + bits(2) + data_size(4) = 16字节
+            16
+          );
+          final imageDataPtr = pointerToUint8List(dataPtr, dataSize);
+          
+          print('Image data length: ${imageDataPtr.length}');
+
+          // 创建Flutter Image对象
+          final image = img.Image(width: imageWidth, height: imageHeight);
+          
+          // 根据颜色通道数处理像素数据
+          if (imageColors == 3) {
+            // RGB格式
+            for (int y = 0; y < imageHeight; y++) {
+              for (int x = 0; x < imageWidth; x++) {
+                final pixelIndex = (y * imageWidth + x) * 3;
+                if (pixelIndex + 2 < imageDataPtr.length) {
+                  final r = imageDataPtr[pixelIndex];
+                  final g = imageDataPtr[pixelIndex + 1];
+                  final b = imageDataPtr[pixelIndex + 2];
+                  image.setPixelRgb(x, y, r, g, b);
+                }
+              }
+            }
+          } else if (imageColors == 4) {
+            // RGBA格式
+            for (int y = 0; y < imageHeight; y++) {
+              for (int x = 0; x < imageWidth; x++) {
+                final pixelIndex = (y * imageWidth + x) * 4;
+                if (pixelIndex + 3 < imageDataPtr.length) {
+                  final r = imageDataPtr[pixelIndex];
+                  final g = imageDataPtr[pixelIndex + 1];
+                  final b = imageDataPtr[pixelIndex + 2];
+                  final a = imageDataPtr[pixelIndex + 3];
+                  image.setPixelRgba(x, y, r, g, b, a);
+                }
+              }
+            }
+          } else {
+            print('Unsupported color format: $imageColors channels');
+            setState(() {
+              _isProcessing = false;
+              _processingStatus = '不支持的颜色格式: $imageColors 通道';
+            });
+            return;
+          }
+
+          // 编码为JPEG
+          final jpegBytes = img.encodeJpg(image, quality: 85);
+          print('JPEG encoded, size: ${jpegBytes.length} bytes');
+          
+          // 保存到临时文件用于显示
+          Directory tempDir = await getTemporaryDirectory();
+          File jpegFile = File('${tempDir.path}/decoded_${DateTime.now().millisecondsSinceEpoch}.jpg');
+          await jpegFile.writeAsBytes(jpegBytes);
+          
+          print('JPEG saved to: ${jpegFile.path}');
+
+          setState(() {
+            _decodedImage = jpegFile;
+            _isProcessing = false;
+            _processingStatus = '解码完成！';
+          });
+
+        } finally {
+          // 清理内存图像
+          flutterLibRawBindings.libraw_dcraw_clear_mem(processedImagePtr);
+        }
+
+      } finally {
+        // 清理LibRaw
+        flutterLibRawBindings.libraw_close(ptr);
       }
 
     } catch (e) {
@@ -345,73 +377,6 @@ class _DngDecoderState extends State<DngDecoder> {
     } catch (e) {
       print('Error detecting file format: $e');
       return 'ERROR';
-    }
-  }
-
-  Future<File> _convertPpmToJpeg(File ppmFile, int width, int height) async {
-    try {
-      print('Converting PPM to JPEG...');
-      
-      // 读取PPM文件
-      final ppmBytes = await ppmFile.readAsBytes();
-      print('PPM bytes length: ${ppmBytes.length}');
-      
-      // 跳过PPM文件头
-      int headerEnd = 0;
-      int newlineCount = 0;
-      for (int i = 0; i < ppmBytes.length; i++) {
-        if (ppmBytes[i] == 0x0A) { // '\n'
-          newlineCount++;
-          if (newlineCount == 3) {
-            headerEnd = i + 1;
-            break;
-          }
-        }
-      }
-      
-      if (headerEnd == 0) {
-        throw Exception('Invalid PPM header');
-      }
-      
-      print('PPM header ends at: $headerEnd');
-      print('Expected image data size: ${width * height * 3} bytes');
-      
-      // 创建图像对象
-      final image = img.Image(width: width, height: height);
-      
-      // 复制像素数据
-      int dataIndex = headerEnd;
-      for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width; x++) {
-          if (dataIndex + 2 >= ppmBytes.length) {
-            break;
-          }
-          
-          final r = ppmBytes[dataIndex];
-          final g = ppmBytes[dataIndex + 1];
-          final b = ppmBytes[dataIndex + 2];
-          
-          image.setPixelRgb(x, y, r, g, b);
-          dataIndex += 3;
-        }
-      }
-      
-      // 编码为JPEG
-      final jpegBytes = img.encodeJpg(image, quality: 85);
-      print('JPEG encoded, size: ${jpegBytes.length} bytes');
-      
-      // 保存JPEG文件
-      Directory tempDir = await getTemporaryDirectory();
-      File jpegFile = File('${tempDir.path}/decoded_${DateTime.now().millisecondsSinceEpoch}.jpg');
-      await jpegFile.writeAsBytes(jpegBytes);
-      
-      print('JPEG saved to: ${jpegFile.path}');
-      return jpegFile;
-      
-    } catch (e) {
-      print('Error in PPM to JPEG conversion: $e');
-      print('Error type: ${e.runtimeType}');
-      rethrow;
     }
   }
 
