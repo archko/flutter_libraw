@@ -39,74 +39,17 @@ The package includes header files in `src/` directory that can be used to compil
 
 ## Building Native Libraries from Source
 
-You can use the provided build script to compile native libraries for iOS and Android:
+### android
+download LibRaw-0.22.0, unzip to :
+native/LibRaw-0.22.0
 
-```bash
-# Make sure you have CMake installed
-# For iOS, make sure you have Xcode command line tools installed
-# For Android, make sure you have Android NDK installed and ANDROID_NDK environment variable set
+cd native
+./build_android.sh 
+copy prebuilt/android/arm64-v8a/libraw.so to example/android/app/src/main/jniLibs/arm64-v8a/libraw.so
+cd example & flutter run
 
-./build_native.sh
-```
-
-See [BUILD_REQUIREMENTS.md](BUILD_REQUIREMENTS.md) for detailed build requirements and setup instructions.
-
-### iOS Build Instructions
-
-To compile libraw for iOS, use the provided CMakeLists.txt:
-
-```bash
-# Create build directory
-mkdir -p ios/build
-cd ios/build
-
-# Configure for iOS (arm64)
-cmake -G Xcode \
-  -DCMAKE_SYSTEM_NAME=iOS \
-  -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
-  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
-  ..
-
-# Build
-cmake --build . --config Release
-```
-
-### Android Build Instructions
-
-To compile libraw for Android, use the provided CMakeLists.txt:
-
-```bash
-# Create build directory
-mkdir -p android/build
-cd android/build
-
-# Configure for Android (arm64-v8a)
-# Make sure ANDROID_NDK environment variable is set
-# e.g., export ANDROID_NDK=/path/to/android-ndk
-
-cmake -G "Unix Makefiles" \
-  -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
-  -DANDROID_ABI=arm64-v8a \
-  -DANDROID_PLATFORM=android-21 \
-  ..
-
-# Build
-cmake --build . --config Release
-```
-
-## Building Flutter App
-
-To build for iOS:
-```bash
-cd example
-flutter build ios --no-codesign
-```
-
-To build for Android:
-```bash
-cd example
-flutter build apk
-```
+### ios
+./native/build_ios.sh
 
 ## License
 
