@@ -57,11 +57,11 @@ Future<bool> loadLibRaw(File file) async {
 
 bool loadLibRawAndroidSystem() {
   try {
-    flutterLibRawBindings = FlutterLibRawBindings(DynamicLibrary.open(_libName));
-    print('Successfully loaded libraw using Android system loader with name "$_libName"');
+    flutterLibRawBindings = FlutterLibRawBindings(DynamicLibrary.open('$_libName.so'));
+    print('Successfully loaded libraw using Android system loader with name "$_libName.so"');
     return true;
   } catch (err) {
-    print('Error loading libraw with name "$_libName": $err');
+    print('Error loading libraw with name "$_libName.so": $err');
   }
   
   return false;
@@ -87,6 +87,7 @@ Future<bool> loadLibRawForPlatform() async {
     if (Platform.isIOS) {
       // For iOS, copy the static library from assets to documents directory
       final documentsDir = await getApplicationDocumentsDirectory();
+      print('iOS documents directory: ${documentsDir.path}');
       libFile = File('${documentsDir.path}/$libraryName');
       
       // Check if library already exists
@@ -97,6 +98,7 @@ Future<bool> loadLibRawForPlatform() async {
         final sourceFile = File('${binDir.path}/$libraryName');
         
         if (sourceFile.existsSync()) {
+          print('Copying iOS library from ${sourceFile.path} to ${libFile.path}');
           await sourceFile.copy(libFile.path);
         } else {
           // Try alternative iOS library names
@@ -119,8 +121,10 @@ Future<bool> loadLibRawForPlatform() async {
         }
       }
     } else {
+      // For other platforms, use the standard approach
       final binDir = Directory('../bin');
       libFile = File('${binDir.path}/$libraryName');
+      print('Using library path for ${Platform.operatingSystem}: ${libFile.path}');
     }
 
     return await loadLibRaw(libFile);
