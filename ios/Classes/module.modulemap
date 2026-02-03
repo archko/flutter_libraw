@@ -1,0 +1,11 @@
+module FlutterLibraw {
+  umbrella header "FlutterLibraw-umbrella.h"
+  
+  export *
+  module * { export * }
+}
+
+module FlutterLibrawUmbrella {
+  header "FlutterLibraw-umbrella.h"
+  export *
+}

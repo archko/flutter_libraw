@@ -48,27 +48,7 @@ class _RawImageViewerState extends State<RawImageViewer> {
 
   Future<void> _loadLibRaw() async {
     try {
-      // 获取库文件路径
-      String libraryName = determineLibraryName();
-      File libFile;
-      
-      if (Platform.isAndroid) {
-        // 在Android上，尝试从应用目录加载
-        final appDir = await getApplicationSupportDirectory();
-        libFile = File('${appDir.path}/$libraryName');
-        
-        // 如果库文件不存在，尝试从assets复制
-        if (!libFile.existsSync()) {
-          // 在实际项目中，需要将库文件放在assets目录并复制到应用目录
-          // 这里简化处理，直接使用默认路径
-          return;
-        }
-      } else {
-        // 在其他平台上使用项目中的库文件
-        libFile = File('../libraw/$libraryName');
-      }
-
-      bool loaded = await loadLibRaw(libFile);
+      bool loaded = await loadLibRawForPlatform();
       setState(() {
         _isLoaded = loaded;
       });

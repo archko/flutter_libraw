@@ -15,6 +15,7 @@
 import 'dart:ffi';
 import 'dart:io';
 import 'package:flutter_libraw/flutter_libraw.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// The name of the library file to load.
 const String _libName = 'libraw';
@@ -24,8 +25,12 @@ late FlutterLibRawBindings flutterLibRawBindings;
 
 /// Determine the library name based on the current platform.
 String determineLibraryName() {
-  if (Platform.isMacOS || Platform.isIOS) {
+  if (Platform.isMacOS) {
     return '$_libName.dylib';
+  }
+  if (Platform.isIOS) {
+    // iOS uses static libraries (.a files) or frameworks
+    return '$_libName.a';
   }
   if (Platform.isAndroid || Platform.isLinux) {
     return '$_libName.so';
@@ -44,6 +49,74 @@ Future<bool> loadLibRaw(File file) async {
         FlutterLibRawBindings(DynamicLibrary.open(file.path));
     return true;
   } catch (err) {
+    return false;
+  }
+}
+
+/// Load libraw library for the current platform.
+/// For iOS, copies the static library to the app's documents directory.
+/// For Android, copies the shared library to the app's native library directory.
+Future<bool> loadLibRawForPlatform() async {
+  try {
+    String libraryName = determineLibraryName();
+    File libFile;
+    
+    if (Platform.isIOS) {
+      // For iOS, copy the static library from assets to documents directory
+      final documentsDir = await getApplicationDocumentsDirectory();
+      libFile = File('${documentsDir.path}/$libraryName');
+      
+      // Check if library already exists
+      if (!libFile.existsSync()) {
+        // Copy from project's bin directory
+        final binDir = Directory('../bin');
+        final sourceFile = File('${binDir.path}/$libraryName');
+        
+        if (sourceFile.existsSync()) {
+          await sourceFile.copy(libFile.path);
+        } else {
+          // Try alternative iOS library names
+          final altNames = ['libraw.a', 'libraw_r.a'];
+          bool copied = false;
+          for (final altName in altNames) {
+            final altFile = File('${binDir.path}/$altName');
+            if (altFile.existsSync()) {
+              await altFile.copy(libFile.path);
+              copied = true;
+              break;
+            }
+          }
+          if (!copied) {
+            return false;
+          }
+        }
+      }
+    } else if (Platform.isAndroid) {
+      // For Android, copy the shared library from assets
+      final appDir = await getApplicationSupportDirectory();
+      libFile = File('${appDir.path}/$libraryName');
+      
+      // Check if library already exists
+      if (!libFile.existsSync()) {
+        // Copy from project's bin directory
+        final binDir = Directory('../bin');
+        final sourceFile = File('${binDir.path}/$libraryName');
+        
+        if (sourceFile.existsSync()) {
+          await sourceFile.copy(libFile.path);
+        } else {
+          return false;
+        }
+      }
+    } else {
+      // For other platforms, use the standard approach
+      final binDir = Directory('../bin');
+      libFile = File('${binDir.path}/$libraryName');
+    }
+
+    return await loadLibRaw(libFile);
+  } catch (e) {
+    print('Error loading libraw for platform: $e');
     return false;
   }
 }
