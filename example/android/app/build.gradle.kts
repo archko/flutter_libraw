@@ -36,3 +36,7 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    implementation ("androidx.annotation:annotation:1.7.0")
+}
