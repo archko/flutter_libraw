@@ -39,6 +39,9 @@ The package includes header files in `src/` directory that can be used to compil
 
 ## Building Native Libraries from Source
 
+cd native
+git clone github.com:LibRaw/LibRaw-cmake.git
+
 ### android
 download LibRaw-0.22.0, unzip to :
 native/LibRaw-0.22.0
