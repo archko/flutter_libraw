@@ -18,7 +18,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter_libraw/flutter_libraw.dart';
 import 'dart:io';
 
-void main() async {
+void test() async {
   File rawFile = File('test/samples/RAW_CANON_5D_ARGB.CR2');
   File thumbnailFile = File('thumbnail.jpg');
   String fileName = determineLibraryName();
