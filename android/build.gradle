@@ -22,6 +22,7 @@ rootProject.allprojects {
 apply plugin: 'com.android.library'
 
 android {
+    namespace 'com.archko.flutter.libraw'  // 添加这一行，指定命名空间
     compileSdkVersion 34
 
     compileOptions {
