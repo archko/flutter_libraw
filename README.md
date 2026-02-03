@@ -54,6 +54,11 @@ cd example & flutter run
 ### ios
 ./native/build_ios.sh
 
+###
+mac:
+export DYLD_LIBRARY_PATH=/Users/archko/nas/Projects/flutter_libraw/bin:$DYLD_LIBRARY_PATH
+flutter run -d macos 
+
 ## License
 
 MIT License
