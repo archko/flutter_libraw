@@ -49,16 +49,39 @@ Future<bool> loadLibRaw(File file) async {
         FlutterLibRawBindings(DynamicLibrary.open(file.path));
     return true;
   } catch (err) {
+    print('Error loading libraw from ${file.path}: $err');
+    print('Error type: ${err.runtimeType}');
     return false;
   }
 }
 
+bool loadLibRawAndroidSystem() {
+  try {
+    flutterLibRawBindings = FlutterLibRawBindings(DynamicLibrary.open(_libName));
+    print('Successfully loaded libraw using Android system loader with name "$_libName"');
+    return true;
+  } catch (err) {
+    print('Error loading libraw with name "$_libName": $err');
+  }
+  
+  return false;
+}
+
 /// Load libraw library for the current platform.
 /// For iOS, copies the static library to the app's documents directory.
-/// For Android, copies the shared library to the app's native library directory.
+/// For Android, first tries system loader, then checks various paths.
 Future<bool> loadLibRawForPlatform() async {
   try {
     String libraryName = determineLibraryName();
+    
+    if (Platform.isAndroid) {
+      // First try Android system loader (this should find jniLibs libs)
+      if (loadLibRawAndroidSystem()) {
+        return true;
+      }
+      return false;
+    }
+    
     File libFile;
     
     if (Platform.isIOS) {
@@ -70,6 +93,7 @@ Future<bool> loadLibRawForPlatform() async {
       if (!libFile.existsSync()) {
         // Copy from project's bin directory
         final binDir = Directory('../bin');
+        print('iOS bin directory: ${binDir.path}');
         final sourceFile = File('${binDir.path}/$libraryName');
         
         if (sourceFile.existsSync()) {
@@ -80,36 +104,21 @@ Future<bool> loadLibRawForPlatform() async {
           bool copied = false;
           for (final altName in altNames) {
             final altFile = File('${binDir.path}/$altName');
+            print('Trying iOS alternative library: ${altFile.path}');
             if (altFile.existsSync()) {
+              print('Copying iOS alternative library to ${libFile.path}');
               await altFile.copy(libFile.path);
               copied = true;
               break;
             }
           }
           if (!copied) {
+            print('Failed to find iOS library in bin directory');
             return false;
           }
         }
       }
-    } else if (Platform.isAndroid) {
-      // For Android, copy the shared library from assets
-      final appDir = await getApplicationSupportDirectory();
-      libFile = File('${appDir.path}/$libraryName');
-      
-      // Check if library already exists
-      if (!libFile.existsSync()) {
-        // Copy from project's bin directory
-        final binDir = Directory('../bin');
-        final sourceFile = File('${binDir.path}/$libraryName');
-        
-        if (sourceFile.existsSync()) {
-          await sourceFile.copy(libFile.path);
-        } else {
-          return false;
-        }
-      }
     } else {
-      // For other platforms, use the standard approach
       final binDir = Directory('../bin');
       libFile = File('${binDir.path}/$libraryName');
     }
@@ -117,6 +126,7 @@ Future<bool> loadLibRawForPlatform() async {
     return await loadLibRaw(libFile);
   } catch (e) {
     print('Error loading libraw for platform: $e');
+    print('Error type: ${e.runtimeType}');
     return false;
   }
 }

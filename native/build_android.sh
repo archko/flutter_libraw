@@ -28,9 +28,9 @@ for ABI in "${ABIS[@]}"; do
 
     make -j4
 
-    # 复制编译好的.so文件
+    # 复制编译好的.so文件（修正路径）
     mkdir -p ${OUTPUT_DIR}/${ABI}
-    cp ${BUILD_DIR}/lib/libraw.so ${OUTPUT_DIR}/${ABI}/
+    cp ${BUILD_DIR}/libraw.so ${OUTPUT_DIR}/${ABI}/
 done
 
 echo "LibRaw for Android built successfully!"
