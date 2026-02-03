@@ -16,14 +16,20 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 /// Convenience method to convert an int array to a Dart String.
-String arrayToString(Array<Uint8> arr) {
+/// Default max length is 256 for backward compatibility.
+String arrayToString(Array<Uint8> arr, {int maxLength = 256}) {
   final dartString = <int>[];
-  for (var i = 0; i < 256; i++) {
+  for (var i = 0; i < maxLength; i++) {
     final char = arr[i];
     if (char == 0) break;
     dartString.add(char);
   }
   return String.fromCharCodes(dartString);
+}
+
+/// Convenience method to convert a 64-byte array to Dart String.
+String arrayToString64(Array<Uint8> arr) {
+  return arrayToString(arr, maxLength: 64);
 }
 
 /// Convenience method to convert a int pointer to a Uint8List. You need to
