@@ -1,14 +1,14 @@
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
-import 'dart:typed_data';
+
 import 'package:ffi/ffi.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart'; // 引入 compute
 import 'package:flutter/material.dart';
 import 'package:flutter_libraw/flutter_libraw.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:flutter_libraw/raw_system_decoder.dart';
 import 'package:image/image.dart' as img;
-import 'dart:async';
-import 'package:flutter/foundation.dart'; // 引入 compute
 
 void main() {
   runApp(const MyApp());
@@ -29,24 +29,29 @@ class MyApp extends StatelessWidget {
   }
 }
 
-// 定义解码结果类
 class DecodeResult {
   final Uint8List? imageBytes;
   final String cameraInfo;
   final String? errorMessage;
   final String format;
 
-  DecodeResult({this.imageBytes, this.cameraInfo = '', this.errorMessage, this.format = ''});
+  DecodeResult({
+    this.imageBytes,
+    this.cameraInfo = '',
+    this.errorMessage,
+    this.format = '',
+  });
 }
 
-// 定义 Isolate 需要的参数包
 class DecodeParams {
   final String filePath;
-  // 这里假设 flutterLibRawBindings 等是全局可见的，或者需要传入地址
+
   DecodeParams(this.filePath);
 }
 
 class DngDecoder extends StatefulWidget {
+  const DngDecoder({super.key});
+
   @override
   _DngDecoderState createState() => _DngDecoderState();
 }
@@ -77,7 +82,19 @@ class _DngDecoderState extends State<DngDecoder> {
     try {
       FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['dng', 'cr2', 'nef', 'arw', 'jpg', 'png'],
+        allowedExtensions: [
+          "cr2",
+          "cr3",
+          "nef",
+          "nrw",
+          "arw",
+          "raf",
+          "dng",
+          "rw2",
+          "crw",
+          "jpg",
+          "png"
+        ],
       );
 
       if (result != null && result.files.single.path != null) {
@@ -89,8 +106,17 @@ class _DngDecoderState extends State<DngDecoder> {
           _processingStatus = '正在处理...';
         });
 
-        // 异步执行解码
-        _startAsyncDecode(path);
+        Uint8List? uint8List = await RawSystemDecoder.decodeRaw(path);
+        if (uint8List != null) {
+          setState(() {
+            _displayImageBytes = uint8List;
+            _processingStatus = '解码成功 (内存加载)';
+            _isProcessing = false;
+          });
+        } else {
+          // 异步执行解码
+          _startAsyncDecode(path);
+        }
       }
     } catch (e) {
       print('Error picking file: $e');
@@ -148,8 +174,8 @@ class _DngDecoderState extends State<DngDecoder> {
 
       if (openRes != 0) return DecodeResult(errorMessage: '无法打开RAW: $openRes');
 
-      ptr.ref.params.half_size = 1;      // 尺寸减半
-      ptr.ref.params.user_qual = 0;      // 最快算法 (Linear)
+      ptr.ref.params.half_size = 1; // 尺寸减半
+      ptr.ref.params.user_qual = 0; // 最快算法 (Linear)
       ptr.ref.params.four_color_rgb = 1; // 减少内存复制
       // 提取信息
       final make = arrayToString64(ptr.ref.idata.make);
@@ -161,7 +187,8 @@ class _DngDecoderState extends State<DngDecoder> {
       flutterLibRawBindings.libraw_dcraw_process(ptr);
 
       final errorCodePtr = calloc<Int>();
-      final memImagePtr = flutterLibRawBindings.libraw_dcraw_make_mem_image(ptr, errorCodePtr);
+      final memImagePtr =
+          flutterLibRawBindings.libraw_dcraw_make_mem_image(ptr, errorCodePtr);
       final errorCode = errorCodePtr.value;
       calloc.free(errorCodePtr);
 
@@ -185,7 +212,7 @@ class _DngDecoderState extends State<DngDecoder> {
 
         // 直接编码为内存中的字节流
         final jpegBytes = img.encodeJpg(image, quality: 90);
-        
+
         return DecodeResult(
           imageBytes: Uint8List.fromList(jpegBytes),
           cameraInfo: info,
@@ -215,7 +242,8 @@ class _DngDecoderState extends State<DngDecoder> {
       if (unpackRes != 0) return DecodeResult(errorMessage: '解包缩略图失败');
 
       final errorCodePtr = calloc<Int>();
-      final memThumbPtr = flutterLibRawBindings.libraw_dcraw_make_mem_thumb(ptr, errorCodePtr);
+      final memThumbPtr =
+          flutterLibRawBindings.libraw_dcraw_make_mem_thumb(ptr, errorCodePtr);
       final errorCode = errorCodePtr.value;
       calloc.free(errorCodePtr);
 
@@ -227,15 +255,17 @@ class _DngDecoderState extends State<DngDecoder> {
         final processed = memThumbPtr.ref;
         // 这里的 16 是 libraw_processed_image_t 结构体在 32/64 位环境下的标准头部偏移
         // 如果报错，我们需要更安全地定位数据起始点
-        final Uint8List fullData = memThumbPtr.cast<Uint8>().asTypedList(processed.data_size + 16);
-        
+        final Uint8List fullData =
+            memThumbPtr.cast<Uint8>().asTypedList(processed.data_size + 16);
+
         // 截取掉结构体头部的 16 字节，得到纯数据
         Uint8List rawData = fullData.sublist(16);
 
         print("processed:${processed.type}");
         // --- 核心修正逻辑：处理 JPEG 格式 ---
-        if (processed.type == 4) { // LIBRAW_IMAGE_JPEG
-          
+        if (processed.type == 4) {
+          // LIBRAW_IMAGE_JPEG
+
           // 寻找 JPEG 的真正起点 0xFF 0xD8 (SOI Marker)
           // 有时候 LibRaw 提取的数据头部会包含几字节垃圾字符导致 Skia 报错
           int startOffset = 0;
@@ -252,22 +282,26 @@ class _DngDecoderState extends State<DngDecoder> {
           }
 
           // 校验 JPEG 结束符 0xFF 0xD9 (可选，预防数据不完整)
-          if (rawData.isEmpty) return DecodeResult(errorMessage: '无效的 JPEG 数据流');
+          if (rawData.isEmpty)
+            return DecodeResult(errorMessage: '无效的 JPEG 数据流');
 
           return DecodeResult(
             imageBytes: rawData, // 直接返回裁剪后的字节流
-            cameraInfo: '${arrayToString64(ptr.ref.idata.make)} ${arrayToString64(ptr.ref.idata.model)}',
+            cameraInfo:
+                '${arrayToString64(ptr.ref.idata.make)} ${arrayToString64(ptr.ref.idata.model)}',
           );
-        } 
-        
+        }
+
         // --- 处理 Bitmap 格式 ---
-        else if (processed.type == 1) { // LIBRAW_IMAGE_BITMAP
+        else if (processed.type == 1) {
+          // LIBRAW_IMAGE_BITMAP
           // processed.colors 应该是 3 (RGB)
           // 关键：使用 img.Image.fromBytes 极速构建
           final image = img.Image.fromBytes(
             width: processed.width,
             height: processed.height,
-            bytes: rawData.buffer, // 使用 buffer 避免逐个像素拷贝
+            bytes: rawData.buffer,
+            // 使用 buffer 避免逐个像素拷贝
             numChannels: 3,
             format: img.Format.uint8,
             order: img.ChannelOrder.rgb, // 尼康通常是 RGB
@@ -276,7 +310,7 @@ class _DngDecoderState extends State<DngDecoder> {
           // 将位图压缩为 JPEG 供 Flutter 显示
           // 在 A20 上质量设为 80 可以在清晰度和编码速度间取得平衡
           final jpegBytes = img.encodeJpg(image, quality: 80);
-          
+
           return DecodeResult(
             imageBytes: Uint8List.fromList(jpegBytes),
             cameraInfo: '${arrayToString64(ptr.ref.idata.model)} (Rendered)',
@@ -298,11 +332,15 @@ class _DngDecoderState extends State<DngDecoder> {
     final raf = await file.open();
     final header = await raf.read(8);
     await raf.close();
-    
-    final hex = header.map((b) => b.toRadixString(16).padLeft(2, '0')).join('').toUpperCase();
+
+    final hex = header
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join('')
+        .toUpperCase();
     if (hex.startsWith('FFD8')) return 'JPEG';
     if (hex.startsWith('89504E47')) return 'PNG';
-    if (hex.startsWith('49492A00') || hex.startsWith('4D4D002A')) return 'RAW/TIFF';
+    if (hex.startsWith('49492A00') || hex.startsWith('4D4D002A'))
+      return 'RAW/TIFF';
     return 'UNKNOWN';
   }
 
@@ -330,12 +368,14 @@ class _DngDecoderState extends State<DngDecoder> {
               Container(
                 height: 400,
                 width: double.infinity,
-                decoration: BoxDecoration(border: Border.all(color: Colors.grey)),
+                decoration:
+                    BoxDecoration(border: Border.all(color: Colors.grey)),
                 child: Image.memory(
                   _displayImageBytes!,
                   fit: BoxFit.contain,
                   // 增加加载占位
-                  frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                  frameBuilder:
+                      (context, child, frame, wasSynchronouslyLoaded) {
                     if (wasSynchronouslyLoaded) return child;
                     return AnimatedOpacity(
                       opacity: frame == null ? 0 : 1,

@@ -34,8 +34,6 @@ build/
 .flutter-plugins
 example/ios/Flutter/flutter_export_environment.sh
 example/.flutter-plugins-dependencies
-file_picker/example/.flutter-plugins-dependencies
-file_picker/example/ios/Flutter/flutter_export_environment.sh
 android/build/
 example/ios/build/
 example/android/build/
@@ -78,6 +76,4 @@ build/
 .flutter-plugins
 example/ios/Flutter/flutter_export_environment.sh
 example/.flutter-plugins-dependencies
-file_picker/example/.flutter-plugins-dependencies
-file_picker/example/ios/Flutter/flutter_export_environment.sh
 native/LibRaw*
