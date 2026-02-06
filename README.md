@@ -1,63 +1,42 @@
 # flutter_libraw
 
-Flutter_libraw is a Dart/Flutter package that provides bindings for the LibRaw C library to read camera RAW files.
+从Flutter_libraw插件fork的.但它的源码已经下架了.
+这是一个Flutter 插件来读取camera RAW文件.
+与Flutter_libraw相比,增加了一个系统插件读取raw的操作,充分利用现有系统ios/macos/android的解码能力,libraw解码相对要慢很多.
 
-## Platform Support
+## 支持平台
 
-This package now supports both iOS and Android platforms:
+当前支持 iOS, MacOs, Android, Windows, Linux
 
-### iOS Support
-- Added iOS plugin structure with Swift implementation
-- Created iOS Podfile and podspec for native library integration
-- Added iOS-specific library loading logic
-- Created example iOS project structure
-- Added CMakeLists.txt for building libraw from source for iOS
+### iOS 支持
+- native目录下运行build_ios.sh生成对应的ios依赖库,prebuild/下,复制到你的项目中.
 
-### Android Support  
-- Added Android plugin structure with Java implementation
-- Created Android build configuration files
-- Added Android-specific library loading logic
-- Updated example app to support Android
-- Added CMakeLists.txt for building libraw from source for Android
+### Android 支持  
+- native目录下运行build_android.sh,然后prebuild/下,复制到你的项目中.
 
-## Installation
+## 从源码编译
+- cd native
+- git clone github.com:LibRaw/LibRaw-cmake.git
+- 下载LibRaw-0.22.0, 解压到native为LibRaw-0.22.0
 
-Add the package to your `pubspec.yaml`:
-
-```yaml
-dependencies:
-  flutter_libraw: ^0.0.2
-```
-
-## Usage
-
-See the example app for usage instructions.
-
-## Native Libraries
-
-The package includes header files in `src/` directory that can be used to compile libraw for iOS and Android platforms.
-
-## Building Native Libraries from Source
-
-cd native
-git clone github.com:LibRaw/LibRaw-cmake.git
-
-### android
-download LibRaw-0.22.0, unzip to :
-native/LibRaw-0.22.0
-
-cd native
-./build_android.sh 
-copy prebuilt/android/arm64-v8a/libraw.so to example/android/app/src/main/jniLibs/arm64-v8a/libraw.so
-cd example & flutter run
+- cd native
+- ./build_android.sh 
+- 复制 prebuilt/android/arm64-v8a/libraw.so 到 example/android/app/src/main/jniLibs/arm64-v8a/libraw.so
+- cd example & flutter run
 
 ### ios
-./native/build_ios.sh
+- 编译参考android
+- ./build_ios.sh
 
-###
-mac:
-export DYLD_LIBRARY_PATH=/Users/archko/nas/Projects/flutter_libraw/bin:$DYLD_LIBRARY_PATH
-flutter run -d macos 
+### mac
+- cd example
+- flutter run -d macos 
+- 如果遇到找不到dylib,export DYLD_LIBRARY_PATH=flutter_libraw/bin:$DYLD_LIBRARY_PATH
+
+### win
+- cd example
+- flutter run -d windows
+windows没有提供插件,依赖于libraw解码
 
 ## License
 

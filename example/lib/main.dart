@@ -116,16 +116,21 @@ class _DngDecoderState extends State<DngDecoder> {
           _processingStatus = '正在处理...';
         });
 
-        Uint8List? uint8List = await RawSystemDecoder.decodeRaw(path);
-        if (uint8List != null) {
-          setState(() {
-            _displayImageBytes = uint8List;
-            _processingStatus = '解码成功 (系统解码)';
-            _isProcessing = false;
-          });
-        } else {
-          print("异步执行软解码");
+        if (Platform.isWindows) {
+          print("Windows平台，直接调用异步解码");
           _startAsyncDecode(path);
+        } else {
+          Uint8List? uint8List = await RawSystemDecoder.decodeRaw(path);
+          if (uint8List != null) {
+            setState(() {
+              _displayImageBytes = uint8List;
+              _processingStatus = '解码成功 (系统解码)';
+              _isProcessing = false;
+            });
+          } else {
+            print("异步执行软解码");
+            _startAsyncDecode(path);
+          }
         }
       }
     } catch (e) {
