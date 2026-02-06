@@ -8,7 +8,7 @@ OUTPUT_DIR=$(pwd)/../prebuilt/android
 mkdir -p $OUTPUT_DIR
 
 # 定义需要编译的Android架构
-ABIS=("arm64-v8a")
+ABIS=("arm64-v8a" "armeabi-v7a")
 
 for ABI in "${ABIS[@]}"; do
     echo "=== Building Android for $ABI ==="
@@ -24,7 +24,10 @@ for ABI in "${ABIS[@]}"; do
       -DENABLE_OPENMP=OFF \
       -DBUILD_SHARED_LIBS=ON \
       -DBUILD_EXAMPLES=OFF \
-      -DLIBRAW_PATH=$LIBRAW_SOURCE_DIR
+      -DLIBRAW_PATH=$LIBRAW_SOURCE_DIR \
+      -DCMAKE_CXX_FLAGS="-D_FILE_OFFSET_BITS=64 -D__USE_FILE_OFFSET64 -D__ANDROID_API__=21 -D_LIBCPP_DISABLE_AVAILABILITY" \
+      -DCMAKE_C_FLAGS="-D_FILE_OFFSET_BITS=64 -D__USE_FILE_OFFSET64 -D__ANDROID_API__=21" \
+      -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake
 
     make -j4
 
