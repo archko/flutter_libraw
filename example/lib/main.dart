@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart'; // 引入 compute
+import 'package:flutter/foundation.dart'; 
 import 'package:flutter/material.dart';
 import 'package:flutter_libraw/flutter_libraw.dart';
 import 'package:flutter_libraw/raw_system_decoder.dart';
@@ -60,7 +60,7 @@ class _DngDecoderState extends State<DngDecoder> {
   bool _isLoaded = false;
   bool _isProcessing = false;
   String _cameraInfo = '';
-  Uint8List? _displayImageBytes; // 直接存储内存数据
+  Uint8List? _displayImageBytes;
   String _processingStatus = '';
 
   @override
@@ -120,7 +120,7 @@ class _DngDecoderState extends State<DngDecoder> {
         if (uint8List != null) {
           setState(() {
             _displayImageBytes = uint8List;
-            _processingStatus = '解码成功 (内存加载)';
+            _processingStatus = '解码成功 (系统解码)';
             _isProcessing = false;
           });
         } else {
@@ -151,8 +151,6 @@ class _DngDecoderState extends State<DngDecoder> {
         return;
       }
 
-      // 如果是 RAW，启动后台 Isolate
-      // compute 会在独立线程执行 _rawDecodeWorker
       final result = await compute(_rawDecodeWorker, path);
 
       setState(() {
@@ -161,7 +159,7 @@ class _DngDecoderState extends State<DngDecoder> {
         } else {
           _displayImageBytes = result.imageBytes;
           _cameraInfo = result.cameraInfo;
-          _processingStatus = '解码成功 (内存加载)';
+          _processingStatus = '解码成功 (libraw解码)';
         }
         _isProcessing = false;
       });
@@ -208,7 +206,7 @@ class _DngDecoderState extends State<DngDecoder> {
 
       try {
         final processed = memImagePtr.ref;
-        // 计算偏移获取数据指针 (与你之前逻辑一致)
+        // 计算偏移获取数据指针
         final dataPtr = memImagePtr.cast<Uint8>().elementAt(16);
         final rawData = pointerToUint8List(dataPtr, processed.data_size);
 
@@ -357,7 +355,7 @@ class _DngDecoderState extends State<DngDecoder> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('异步内存解码器')),
+      appBar: AppBar(title: const Text('异步解码器')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -373,7 +371,7 @@ class _DngDecoderState extends State<DngDecoder> {
             if (_isProcessing) const CircularProgressIndicator(),
             Text(_processingStatus),
             const SizedBox(height: 20),
-            // 3. 使用 Image.memory 直接显示
+
             if (_displayImageBytes != null)
               Container(
                 height: 400,
@@ -383,7 +381,7 @@ class _DngDecoderState extends State<DngDecoder> {
                 child: Image.memory(
                   _displayImageBytes!,
                   fit: BoxFit.contain,
-                  // 增加加载占位
+
                   frameBuilder:
                       (context, child, frame, wasSynchronouslyLoaded) {
                     if (wasSynchronouslyLoaded) return child;
