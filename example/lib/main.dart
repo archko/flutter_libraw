@@ -93,7 +93,17 @@ class _DngDecoderState extends State<DngDecoder> {
           "rw2",
           "crw",
           "jpg",
-          "png"
+          "png",
+          "raw",
+          "orf",
+          "sr2",
+          "srf",
+          "srw",
+          "pef",
+          "3fr",
+          "rw2",
+          "nrw",
+          "crw";
         ],
       );
 

@@ -42,3 +42,5 @@ flutter:
         pluginClass: FlutterLibrawPlugin
       macos:
         pluginClass: FlutterLibrawPlugin
+      windows:
+        pluginClass: FlutterLibrawPlugin
