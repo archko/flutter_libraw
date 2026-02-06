@@ -103,7 +103,7 @@ class _DngDecoderState extends State<DngDecoder> {
           "3fr",
           "rw2",
           "nrw",
-          "crw";
+          "crw"
         ],
       );
 
