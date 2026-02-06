@@ -77,3 +77,6 @@ build/
 example/ios/Flutter/flutter_export_environment.sh
 example/.flutter-plugins-dependencies
 native/LibRaw*
+*.iml
+.flutter-plugins-dependencies
+.metadata
