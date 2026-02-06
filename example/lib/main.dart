@@ -124,7 +124,7 @@ class _DngDecoderState extends State<DngDecoder> {
             _isProcessing = false;
           });
         } else {
-          // 异步执行解码
+          print("异步执行软解码");
           _startAsyncDecode(path);
         }
       }

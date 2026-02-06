@@ -41,8 +41,6 @@ String determineLibraryName() {
   throw UnsupportedError('Unknown platform: ${Platform.operatingSystem}');
 }
 
-/// Load the dynamic library from the given file. Returns true if successful,
-/// false otherwise
 Future<bool> loadLibRaw(File file) async {
   try {
     flutterLibRawBindings =
@@ -50,21 +48,8 @@ Future<bool> loadLibRaw(File file) async {
     return true;
   } catch (err) {
     print('Error loading libraw from ${file.path}: $err');
-    print('Error type: ${err.runtimeType}');
     return false;
   }
-}
-
-bool loadLibRawAndroidSystem() {
-  try {
-    flutterLibRawBindings = FlutterLibRawBindings(DynamicLibrary.open('$_libName.so'));
-    print('Successfully loaded libraw using Android system loader with name "$_libName.so"');
-    return true;
-  } catch (err) {
-    print('Error loading libraw with name "$_libName.so": $err');
-  }
-  
-  return false;
 }
 
 /// Load libraw library for the current platform.
@@ -74,17 +59,12 @@ Future<bool> loadLibRawForPlatform() async {
   try {
     String libraryName = determineLibraryName();
     
-    if (Platform.isAndroid) {
-      // First try Android system loader (this should find jniLibs libs)
-      if (loadLibRawAndroidSystem()) {
-        return true;
-      }
-      return false;
-    }
-    
     File libFile;
     
-    if (Platform.isIOS) {
+    if (Platform.isAndroid) {
+      libFile = File('$_libName.so');
+      print('Android so: ${libFile.path}');
+    } else if (Platform.isIOS) {
       // For iOS, copy the static library from assets to documents directory
       final documentsDir = await getApplicationDocumentsDirectory();
       print('iOS documents directory: ${documentsDir.path}');
